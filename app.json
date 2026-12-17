@@ -1,10 +1,10 @@
 {
   "expo": {
     "version": "2.1.5",
-    "name": "LNReader",
-    "slug": "LNReader",
-    "scheme": "lnreader",
-    "icon": "./assets/native/ic_launcher.png",
+    "name": "KittsReader",
+    "slug": "kittsreader",
+    "scheme": "kittsreader",
+    "icon": "./assets/kittsreader-icon.png",
     "plugins": [
       "./plugins/withAndroidCustomizations",
       [
@@ -57,11 +57,10 @@
     ],
     "android": {
       "versionCode": 4196357,
-      "package": "com.rajarsheechatterjee.LNReader",
+      "package": "io.t3hkitty.kittsreader",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/native/ic_launcher_foreground.png",
-        "backgroundImage": "./assets/native/ic_launcher_background.png",
-        "monochromeImage": "./assets/native/ic_launcher_monochrome.png"
+        "foregroundImage": "./assets/kittsreader-icon.png",
+        "backgroundColor": "#1E1B4B"
       },
       "permissions": [
         "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
@@ -105,7 +104,7 @@
       }
     },
     "ios": {
-      "bundleIdentifier": "com.rajarsheechatterjee.LNReader",
+      "bundleIdentifier": "io.t3hkitty.kittsreader",
       "infoPlist": {
         "UIBackgroundModes": ["audio"]
       }
