@@ -185,16 +185,6 @@ const removeGeneratedIconResources = resDir => {
       continue;
     }
 
-    if (resourceDirName.startsWith('mipmap-')) {
-      for (const resourceName of LAUNCHER_RESOURCE_NAMES) {
-        for (const extension of ['png', 'webp', 'xml']) {
-          fs.rmSync(path.join(resourceDir, `${resourceName}.${extension}`), {
-            force: true,
-          });
-        }
-      }
-    }
-
     if (resourceDirName.startsWith('drawable-')) {
       for (const resourceName of DRAWABLE_RESOURCE_NAMES) {
         for (const extension of ['png', 'webp', 'xml']) {
@@ -250,7 +240,10 @@ const withAndroidVariantAssets = config =>
 
         removeGeneratedIconResources(targetResDir);
         fs.mkdirSync(targetResDir, { recursive: true });
-        fs.cpSync(sourceResDir, targetResDir, { recursive: true });
+        fs.cpSync(sourceResDir, targetResDir, {
+          recursive: true,
+          filter: src => !path.basename(src).startsWith('mipmap-'),
+        });
         installVariantSplashIcon(targetResDir);
       }
 
