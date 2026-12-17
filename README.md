@@ -1,73 +1,31 @@
-<p align="center">
-  <a href="https://lnreader.app">
-    <img src="./.github/readme-images/icon_new.png" align="center" width="128" />
-  </a>
-</p>
+# KittsReader (`t3hkitty/kittsreader`)
 
-<h1 align="center">LNReader</h1>
+Personal fork of [`LNReader/lnreader`](https://github.com/LNReader/lnreader) (`upstream`: `https://github.com/LNReader/lnreader.git`) focused on stability and power-user library workflows.
 
-<p align="center">
-  LNReader is a free and open source light novel reader for Android, inspired by Tachiyomi.
-</p>
+## Features Added Over Upstream
+- **Batch EPUB Export Queue** (`src/services/batchEpubExport.ts`) — multi-select sequential export to SAF, skip-existing, per-novel progress, and completion summary (`succeeded` / `skipped` / `failed`).
+- **Multi-Select Download All & Auto-Download on Heart/Save** (`src/services/batchDownloadQueue.ts`) — sequential download queue, skip already-downloaded chapters, Cloudflare isolation, optional auto-export EPUB chain, and Wi-Fi / All-vs-Unread settings.
+- **Unified Multi-Extension Browse & Filter Mode** (`src/services/multiExtensionBrowse.ts`) — concurrent bounded queries across installed plugins with normalized Genre, Tag (include/exclude), Status, and Sort filters + client-side fallback.
+- **Cloudflare / Bot-Challenge WebView Alert** (`src/services/cloudflareDetector.ts`) — detects `403`/`503`/`429` & `cf-ray`/challenge markers, surfaces an **"Open WebView to Verify"** banner, and auto-retries after clearance.
 
-<div align="center">
-  <a href="https://discord.gg/QdcWN4MD63">
-    <img alt="Discord Chat" src="https://img.shields.io/discord/835746409357246465.svg?logo=discord&logoColor=white&logoWidth=20&labelColor=5865F2&color=4752C4&label=discord&style=flat">
-  </a>
-  <a href="https://github.com/lnreader/lnreader/releases">
-    <img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/lnreader/lnreader/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat">
-  </a>
-</div>
+## Plugin Repositories
 
-<div align="center">
-  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/lnreader/lnreader/build.yml?labelColor=27303D&style=flat">
-  <a href="https://github.com/lnreader/lnreader/blob/main/LICENSE">
-    <img alt="GitHub" src="https://img.shields.io/github/license/lnreader/lnreader?labelColor=27303D&color=1a73e8&style=flat">
-  </a>
-  <a title="Crowdin" target="_blank" href="https://crowdin.com/project/lnreader">
-    <img src="https://badges.crowdin.net/lnreader/localized.svg">
-  </a>
-</div>
+Import these URLs inside **KittsReader** under **Settings → Repositories → Add Repository**:
 
-<h2 align="center">Download</h2>
+* **Official LNReader Plugins (v3.0.0):**
+  `https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json`
+* **Personal Extensions (`t3hkitty/lnr-exts`):**
+  `https://raw.githubusercontent.com/t3hkitty/lnr-exts/main/.dist/plugins.min.json`
 
-<p align="center">
-  <a href="https://github.com/lnreader/lnreader/releases/latest">
-    <img alt="GitHub release (latest by date)" src="https://img.shields.io/github/v/release/lnreader/lnreader?label=Stable&labelColor=0d7377&color=084c4e&style=flat">
-  </a>
-  <a href="https://github.com/lnreader/lnreader/actions/workflows/build.yml">
-    <img alt="Build Preview" src="https://github.com/lnreader/lnreader/actions/workflows/build.yml/badge.svg">
-  </a>
-</p>
+## OpenlibExtended Bridge
+- `openlib-extended` (in `t3hkitty/lnr-exts`) exposes download mirrors as chapter entries with `data-kittsreader-epub-intake="true"`.
+- `kittsreader` intercepts `.epub` download links from `openlib-extended` and routes them straight into local library import rather than rendering raw binary data as chapter HTML.
 
-<p align="center">
-  Get the app from our <a href="https://github.com/lnreader/lnreader/releases">releases page</a>.
-</p>
+## Upstream Sync
+```sh
+git fetch upstream && git rebase upstream/master
+```
 
-<p align="center">
-  <em>Android 7.0 or higher.</em>
-</p>
-
-<h2 align="center">Screenshots</h2>
-
-<p align="center">
-  <img src="./.github/readme-images/screenshots.png" align="center" />
-</p>
-
-## Plugins
-
-LNReader does not have any affiliation with the content providers available.
-
-Plugin requests should be created at [lnreader-plugins](https://github.com/lnreader/lnreader-plugins).
-
-## Translation
-
-Help translate LNReader into your language on [Crowdin](https://crowdin.com/project/lnreader).
-
-## Building & Contributing
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md)
-
-## License
-
-[MIT](https://github.com/lnreader/lnreader/blob/main/LICENSE)
+## Attribution
+- Upstream: [`LNReader/lnreader`](https://github.com/LNReader/lnreader) & [`lnreader/lnreader-plugins`](https://github.com/lnreader/lnreader-plugins) (MIT).
+- `openlib-extended` scraper patterns adapted from [`izoreal/OpenlibExtended`](https://github.com/izoreal/OpenlibExtended) (AGPL-3.0).

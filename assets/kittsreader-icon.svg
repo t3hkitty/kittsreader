@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <circle cx="256" cy="256" r="240" fill="#1E1B4B" />
+  <path
+    d="M154 206 L136 126 Q134 114 146 120 L206 164 Q256 150 306 164 L366 120 Q378 114 376 126 L358 206 Q388 242 384 294 Q378 378 256 382 Q134 378 128 294 Q124 242 154 206 Z"
+    fill="none"
+    stroke="#A855F7"
+    stroke-width="20"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+  <text
+    x="256"
+    y="302"
+    text-anchor="middle"
+    font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif"
+    font-size="112"
+    font-weight="700"
+    fill="#E9D5FF"
+  >小猫</text>
+</svg>

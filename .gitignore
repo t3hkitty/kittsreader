@@ -114,3 +114,5 @@ release-artifacts/
 !plugins/android/
 ios/
 !modules/**/ios/
+
+.kitts-test-dist/
