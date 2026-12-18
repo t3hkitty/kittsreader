@@ -49,10 +49,22 @@ export const EXTERNAL_READER_OPTIONS: ExternalReaderOption[] = [
   },
 ];
 
+export type SecondarySortOption =
+  | 'none'
+  | 'alphabetical'
+  | 'unread'
+  | 'dateAdded';
+
 export interface KittSettings {
   epubDirectoryUri: string;
   autoExportEpubOnDownload: boolean;
   externalReaderId: ExternalReaderId;
+  preferredGenresTags: string[];
+  rejectedGenresTags: string[];
+  recentFilterKeywords: string[];
+  libraryCardViewEnabled: boolean;
+  secondarySort: SecondarySortOption;
+  epubCompletedNovelIds: number[];
 }
 
 const KITT_SETTINGS_KEY = 'KITT_READER_SETTINGS';
@@ -61,12 +73,49 @@ const DEFAULT_KITT_SETTINGS: KittSettings = {
   epubDirectoryUri: '',
   autoExportEpubOnDownload: false,
   externalReaderId: 'chooser',
+  preferredGenresTags: [],
+  rejectedGenresTags: [],
+  recentFilterKeywords: [],
+  libraryCardViewEnabled: false,
+  secondarySort: 'none',
+  epubCompletedNovelIds: [],
 };
 
 export function getKittSettings(): KittSettings {
-  return (
-    getMMKVObject<KittSettings>(KITT_SETTINGS_KEY) ?? DEFAULT_KITT_SETTINGS
+  return {
+    ...DEFAULT_KITT_SETTINGS,
+    ...(getMMKVObject<Partial<KittSettings>>(KITT_SETTINGS_KEY) ?? {}),
+  };
+}
+
+export function addRecentFilterKeyword(keyword: string): string[] {
+  const trimmed = keyword.trim();
+  if (!trimmed) return getKittSettings().recentFilterKeywords;
+  const current = getKittSettings();
+  const next = [
+    trimmed,
+    ...current.recentFilterKeywords.filter(
+      k => k.toLowerCase() !== trimmed.toLowerCase(),
+    ),
+  ].slice(0, 12);
+  setMMKVObject(KITT_SETTINGS_KEY, { ...current, recentFilterKeywords: next });
+  return next;
+}
+
+export function markNovelsEpubCompleted(novelIds: number[]): number[] {
+  const current = getKittSettings();
+  const merged = Array.from(
+    new Set([...current.epubCompletedNovelIds, ...novelIds]),
   );
+  setMMKVObject(KITT_SETTINGS_KEY, {
+    ...current,
+    epubCompletedNovelIds: merged,
+  });
+  return merged;
+}
+
+export function isNovelEpubCompleted(novelId: number): boolean {
+  return getKittSettings().epubCompletedNovelIds.includes(novelId);
 }
 
 export function useKittSettings() {

@@ -5,6 +5,7 @@ import { Platform, ScrollView, StyleSheet } from 'react-native';
 import NativeFile from '@modules/native-file';
 import {
   EXTERNAL_READER_OPTIONS,
+  type SecondarySortOption,
   useKittSettings,
 } from '@hooks/persisted/useKittSettings';
 
@@ -100,9 +101,23 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
     epubDirectoryUri,
     autoExportEpubOnDownload,
     externalReaderId,
+    preferredGenresTags,
+    rejectedGenresTags,
+    libraryCardViewEnabled,
+    secondarySort,
     updateKittSettings,
   } = useKittSettings();
   const [readerDialogVisible, setReaderDialogVisible] = useState(false);
+  const [secondarySortDialogVisible, setSecondarySortDialogVisible] =
+    useState(false);
+  const [preferredDialogVisible, setPreferredDialogVisible] = useState(false);
+  const [rejectedDialogVisible, setRejectedDialogVisible] = useState(false);
+  const [preferredInput, setPreferredInput] = useState(
+    preferredGenresTags.join(', '),
+  );
+  const [rejectedInput, setRejectedInput] = useState(
+    rejectedGenresTags.join(', '),
+  );
 
   const selectedReaderLabel =
     EXTERNAL_READER_OPTIONS.find(o => o.id === externalReaderId)?.label ??
@@ -162,6 +177,49 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
             title="External EPUB Reader"
             description={selectedReaderLabel}
             onPress={() => setReaderDialogVisible(true)}
+            theme={theme}
+          />
+          <List.Item
+            title="Preferred Genres & Tags"
+            description={
+              preferredGenresTags.length
+                ? preferredGenresTags.join(', ')
+                : 'Tap to add comma-separated genres/tags'
+            }
+            onPress={() => {
+              setPreferredInput(preferredGenresTags.join(', '));
+              setPreferredDialogVisible(true);
+            }}
+            theme={theme}
+          />
+          <List.Item
+            title="Rejected Genres & Tags"
+            description={
+              rejectedGenresTags.length
+                ? rejectedGenresTags.join(', ')
+                : 'Tap to hide matching genres/tags in Browse'
+            }
+            onPress={() => {
+              setRejectedInput(rejectedGenresTags.join(', '));
+              setRejectedDialogVisible(true);
+            }}
+            theme={theme}
+          />
+          <SwitchItem
+            label="Library Detailed Card View"
+            description="Cover on left, title + description + plugin badge on right"
+            value={libraryCardViewEnabled}
+            onPress={() =>
+              updateKittSettings({
+                libraryCardViewEnabled: !libraryCardViewEnabled,
+              })
+            }
+            theme={theme}
+          />
+          <List.Item
+            title="Secondary Sort (Double Sort)"
+            description={`Tie-breaker: ${secondarySort}`}
+            onPress={() => setSecondarySortDialogVisible(true)}
             theme={theme}
           />
         </List.Section>
@@ -337,6 +395,107 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
             ))}
           </RadioButton.Group>
         </Dialog.Content>
+      </Dialog.Root>
+      <Dialog.Root
+        visible={secondarySortDialogVisible}
+        onDismiss={() => setSecondarySortDialogVisible(false)}
+      >
+        <Dialog.Title>Secondary Sort (Double Sort)</Dialog.Title>
+        <Dialog.Content>
+          <RadioButton.Group
+            value={secondarySort}
+            onValueChange={val => {
+              updateKittSettings({
+                secondarySort: val as SecondarySortOption,
+              });
+              setSecondarySortDialogVisible(false);
+            }}
+          >
+            {(
+              [
+                ['none', 'None'],
+                ['alphabetical', 'Alphabetical'],
+                ['unread', 'Unread Count'],
+                ['dateAdded', 'Date Added'],
+              ] as const
+            ).map(([value, label]) => (
+              <RadioButton.Item
+                key={value}
+                label={label}
+                value={value}
+                labelStyle={{ color: theme.onSurface }}
+              />
+            ))}
+          </RadioButton.Group>
+        </Dialog.Content>
+      </Dialog.Root>
+      <Dialog.Root
+        visible={preferredDialogVisible}
+        onDismiss={() => setPreferredDialogVisible(false)}
+      >
+        <Dialog.Title>Preferred Genres & Tags</Dialog.Title>
+        <Dialog.Content>
+          <TextInput
+            mode="outlined"
+            placeholder="e.g. Fantasy, LitRPG, Progression"
+            value={preferredInput}
+            onChangeText={setPreferredInput}
+            style={{ color: theme.onSurface }}
+            theme={{ colors: { ...theme } }}
+          />
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Dialog.Action
+            title="Cancel"
+            onPress={() => setPreferredDialogVisible(false)}
+          />
+          <Dialog.Action
+            title="Save"
+            onPress={() => {
+              updateKittSettings({
+                preferredGenresTags: preferredInput
+                  .split(',')
+                  .map(s => s.trim())
+                  .filter(Boolean),
+              });
+              setPreferredDialogVisible(false);
+            }}
+          />
+        </Dialog.Actions>
+      </Dialog.Root>
+      <Dialog.Root
+        visible={rejectedDialogVisible}
+        onDismiss={() => setRejectedDialogVisible(false)}
+      >
+        <Dialog.Title>Rejected Genres & Tags</Dialog.Title>
+        <Dialog.Content>
+          <TextInput
+            mode="outlined"
+            placeholder="e.g. Harem, Yaoi, MTL"
+            value={rejectedInput}
+            onChangeText={setRejectedInput}
+            style={{ color: theme.onSurface }}
+            theme={{ colors: { ...theme } }}
+          />
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Dialog.Action
+            title="Cancel"
+            onPress={() => setRejectedDialogVisible(false)}
+          />
+          <Dialog.Action
+            title="Save"
+            onPress={() => {
+              updateKittSettings({
+                rejectedGenresTags: rejectedInput
+                  .split(',')
+                  .map(s => s.trim())
+                  .filter(Boolean),
+              });
+              setRejectedDialogVisible(false);
+            }}
+          />
+        </Dialog.Actions>
       </Dialog.Root>
     </SafeAreaView>
   );

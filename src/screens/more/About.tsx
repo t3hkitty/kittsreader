@@ -113,11 +113,13 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
       >
         <Dialog.Title>KittsReader (小猫)</Dialog.Title>
         <Dialog.Content>
-          <Text style={{ color: theme.onSurface, lineHeight: 20 }}>
-            {
-              'All the real heavy lifting was done by the LNReader team — a code-hating kitty bravely donated tokens to the cause (and survived the Great Gradle Battle on minimum RAM before escaping to GitHub Actions) while Antigravity bolted on a few extra features:\n\n• Library: Multi-select Download All & Batch EPUB Export\n• Settings → Advanced: EPUB Directory, Auto-Export EPUB, and External Reader picker (Librera, KOReader, Moon+ Reader, ReadEra, PocketBook, or Choose Any)\n• Browse: Browse All Installed unified grid\n• More: Task Queue live elapsed timer\n• Cloudflare detection & Open-SLUM mirror plugins\n• Repos: t3hkitty/kittsreader & t3hkitty/lnr-exts'
-            }
-          </Text>
+          <ScrollView style={{ maxHeight: 360 }}>
+            <Text style={{ color: theme.onSurface, lineHeight: 20 }}>
+              {
+                'All the real heavy lifting was done by the LNReader team — a code-hating kitty bravely donated tokens to the cause (and survived the Great Gradle Battle on minimum RAM before escaping to GitHub Actions) while Antigravity bolted on a few extra features:\n\n• Library: Multi-select Download All & Batch EPUB Export\n• Settings → Advanced: EPUB Directory, Auto-Export EPUB, and External Reader picker (Librera, KOReader, Moon+ Reader, ReadEra, PocketBook, or Choose Any)\n• Browse: Browse All Installed unified grid\n• More: Task Queue live elapsed timer\n• Cloudflare detection & Open-SLUM mirror plugins\n• Repos: t3hkitty/kittsreader & t3hkitty/lnr-exts'
+              }
+            </Text>
+          </ScrollView>
         </Dialog.Content>
         <Dialog.Actions>
           <Dialog.Action

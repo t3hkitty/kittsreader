@@ -2,12 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Modal,
   Pressable,
+  ScrollView,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import {
+  addRecentFilterKeyword,
+  useKittSettings,
+} from '@hooks/persisted/useKittSettings';
 import { TabView, type TabBarProps } from 'react-native-tab-view';
 import {
   browseAllInstalled,
@@ -64,16 +71,27 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
     INSTALLED_PLUGINS_KEY,
   );
   const filteredInstalledPlugins = installedPlugins;
+  type BrowseAllCardItem = MultiExtensionBrowseResult['items'][number] & {
+    cover?: string;
+    summary?: string;
+  };
+  const {
+    preferredGenresTags,
+    rejectedGenresTags,
+    recentFilterKeywords,
+    updateKittSettings,
+  } = useKittSettings();
   const [browseAllVisible, setBrowseAllVisible] = useState(false);
   const [browseAllLoading, setBrowseAllLoading] = useState(false);
-  const [browseAllItems, setBrowseAllItems] = useState<
-    MultiExtensionBrowseResult['items']
-  >([]);
+  const [browseAllItems, setBrowseAllItems] = useState<BrowseAllCardItem[]>([]);
+  const [keywordFilter, setKeywordFilter] = useState('');
+  const [applyPrefsFilter, setApplyPrefsFilter] = useState(true);
 
   const openBrowseAll = useCallback(async () => {
     setBrowseAllVisible(true);
     setBrowseAllLoading(true);
     try {
+      const coverMap = new Map<string, { cover?: string; summary?: string }>();
       const res = await browseAllInstalled(
         filteredInstalledPlugins.map((p: PluginItem) => ({
           id: p.id,
@@ -86,22 +104,69 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
               showLatestNovels: false,
               filters: {},
             });
-            return novels.map(n => ({
-              id: `${p.id}:${n.path}`,
-              name: n.name,
-              path: n.path,
-              pluginId: p.id,
-              sourceName: p.name,
-            }));
+            return novels.map(n => {
+              const id = `${p.id}:${n.path}`;
+              coverMap.set(id, {
+                cover: n.cover,
+                summary: (n as { summary?: string }).summary,
+              });
+              return {
+                id,
+                name: n.name,
+                path: n.path,
+                pluginId: p.id,
+                sourceName: p.name,
+              };
+            });
           },
         })),
         {},
       );
-      setBrowseAllItems(res.items);
+      setBrowseAllItems(
+        res.items.map(item => ({
+          ...item,
+          ...(coverMap.get(item.id) ?? {}),
+        })),
+      );
     } finally {
       setBrowseAllLoading(false);
     }
   }, [filteredInstalledPlugins]);
+
+  const filteredBrowseAllItems = useMemo(() => {
+    const kw = keywordFilter.trim().toLowerCase();
+    const rejected = rejectedGenresTags.map(t => t.toLowerCase());
+    const preferred = preferredGenresTags.map(t => t.toLowerCase());
+
+    const list = browseAllItems.filter(item => {
+      const haystack =
+        `${item.name} ${item.sourceBadge} ${item.summary ?? ''} ${(item.genres ?? []).join(' ')} ${(item.tags ?? []).join(' ')}`.toLowerCase();
+      if (kw && !haystack.includes(kw)) return false;
+      if (applyPrefsFilter && rejected.some(r => haystack.includes(r))) {
+        return false;
+      }
+      return true;
+    });
+
+    if (applyPrefsFilter && preferred.length > 0) {
+      list.sort((a, b) => {
+        const aHay =
+          `${a.name} ${a.summary ?? ''} ${(a.genres ?? []).join(' ')} ${(a.tags ?? []).join(' ')}`.toLowerCase();
+        const bHay =
+          `${b.name} ${b.summary ?? ''} ${(b.genres ?? []).join(' ')} ${(b.tags ?? []).join(' ')}`.toLowerCase();
+        const aScore = preferred.filter(p => aHay.includes(p)).length;
+        const bScore = preferred.filter(p => bHay.includes(p)).length;
+        return bScore - aScore;
+      });
+    }
+    return list;
+  }, [
+    browseAllItems,
+    keywordFilter,
+    applyPrefsFilter,
+    rejectedGenresTags,
+    preferredGenresTags,
+  ]);
 
   const searchbarActions = useMemo(
     () =>
@@ -263,11 +328,96 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                 fontWeight: '600',
               }}
             >
-              Browse All Installed ({browseAllItems.length})
+              Browse All Installed ({filteredBrowseAllItems.length})
             </Text>
             <Pressable onPress={() => setBrowseAllVisible(false)}>
               <Text style={{ color: theme.primary, fontSize: 15 }}>Close</Text>
             </Pressable>
+          </View>
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.surfaceVariant,
+              gap: 8,
+            }}
+          >
+            <View
+              style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
+            >
+              <TextInput
+                value={keywordFilter}
+                onChangeText={setKeywordFilter}
+                onSubmitEditing={() => {
+                  const next = addRecentFilterKeyword(keywordFilter);
+                  updateKittSettings({ recentFilterKeywords: next });
+                }}
+                placeholder="Filter by keyword, genre, or tag..."
+                placeholderTextColor={theme.onSurfaceVariant}
+                style={{
+                  flex: 1,
+                  color: theme.onSurface,
+                  backgroundColor: theme.surfaceVariant,
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  fontSize: 14,
+                }}
+              />
+              <Pressable
+                onPress={() => setApplyPrefsFilter(prev => !prev)}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  backgroundColor: applyPrefsFilter
+                    ? theme.primaryContainer
+                    : theme.surfaceVariant,
+                }}
+              >
+                <Text
+                  style={{
+                    color: applyPrefsFilter
+                      ? theme.onPrimaryContainer
+                      : theme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: '600',
+                  }}
+                >
+                  {applyPrefsFilter ? 'Prefs: ON' : 'Prefs: OFF'}
+                </Text>
+              </Pressable>
+            </View>
+            {recentFilterKeywords.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6 }}
+              >
+                {recentFilterKeywords.map(kw => (
+                  <Pressable
+                    key={kw}
+                    onPress={() => setKeywordFilter(kw)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      backgroundColor: theme.secondaryContainer,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: theme.onSecondaryContainer,
+                        fontSize: 12,
+                      }}
+                    >
+                      {kw}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
           </View>
           {browseAllLoading ? (
             <ActivityIndicator
@@ -277,7 +427,7 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
             />
           ) : (
             <FlatList
-              data={browseAllItems}
+              data={filteredBrowseAllItems}
               keyExtractor={(item, idx) =>
                 `${item.pluginId}:${item.path}:${idx}`
               }
@@ -291,35 +441,72 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                         pluginId: item.pluginId,
                         path: item.path,
                         name: item.name,
+                        cover: item.cover,
                       },
                     });
                   }}
                   style={{
+                    flexDirection: 'row',
+                    gap: 12,
                     paddingHorizontal: 16,
                     paddingVertical: 12,
                     borderBottomWidth: 1,
                     borderBottomColor: theme.surfaceVariant,
                   }}
                 >
-                  <Text
-                    style={{
-                      color: theme.onSurface,
-                      fontSize: 15,
-                      fontWeight: '500',
-                    }}
-                    numberOfLines={1}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text
-                    style={{
-                      color: theme.onSurfaceVariant,
-                      fontSize: 12,
-                      marginTop: 2,
-                    }}
-                  >
-                    {item.sourceBadge}
-                  </Text>
+                  {item.cover ? (
+                    <Image
+                      source={{ uri: item.cover }}
+                      style={{
+                        width: 54,
+                        height: 76,
+                        borderRadius: 6,
+                        backgroundColor: theme.surfaceVariant,
+                      }}
+                    />
+                  ) : (
+                    <View
+                      style={{
+                        width: 54,
+                        height: 76,
+                        borderRadius: 6,
+                        backgroundColor: theme.surfaceVariant,
+                      }}
+                    />
+                  )}
+                  <View style={{ flex: 1, justifyContent: 'center' }}>
+                    <Text
+                      style={{
+                        color: theme.onSurface,
+                        fontSize: 15,
+                        fontWeight: '600',
+                      }}
+                      numberOfLines={2}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      style={{
+                        color: theme.primary,
+                        fontSize: 12,
+                        marginTop: 2,
+                      }}
+                    >
+                      {item.sourceBadge}
+                    </Text>
+                    {item.summary ? (
+                      <Text
+                        style={{
+                          color: theme.onSurfaceVariant,
+                          fontSize: 12,
+                          marginTop: 4,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {item.summary}
+                      </Text>
+                    ) : null}
+                  </View>
                 </Pressable>
               )}
             />

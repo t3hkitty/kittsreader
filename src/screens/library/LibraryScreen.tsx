@@ -53,7 +53,10 @@ import { LibraryScreenProps } from '@navigators/types';
 import { History, NovelInfo } from '@database/types';
 import * as DocumentPicker from 'expo-document-picker';
 import { backgroundTasks } from '@services/backgroundTasks';
-import { useKittSettings } from '@hooks/persisted/useKittSettings';
+import {
+  markNovelsEpubCompleted,
+  useKittSettings,
+} from '@hooks/persisted/useKittSettings';
 import useImport from '@hooks/persisted/useImport';
 import { ThemeColors } from '@theme/types';
 import { useLibraryContext } from '@components/Context/LibraryContext';
@@ -489,8 +492,11 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
       );
       return;
     }
+    markNovelsEpubCompleted(selectedNovelIds);
     setSelectedNovelIds([]);
-    showToast(`Exporting ${count} novel(s) to EPUB Directory...`);
+    showToast(
+      `Exporting ${count} novel(s) to EPUB Directory (marked EPUB Completed)`,
+    );
   }, [selectedNovelIds, epubDirectoryUri]);
 
   const actionbarActions = useMemo(
