@@ -242,7 +242,12 @@ const withAndroidVariantAssets = config =>
         fs.mkdirSync(targetResDir, { recursive: true });
         fs.cpSync(sourceResDir, targetResDir, {
           recursive: true,
-          filter: src => !path.basename(src).startsWith('mipmap-'),
+          filter: src => {
+            const base = path.basename(src);
+            return (
+              !base.startsWith('mipmap-') && !base.startsWith('ic_launcher')
+            );
+          },
         });
         installVariantSplashIcon(targetResDir);
       }
