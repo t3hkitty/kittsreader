@@ -115,7 +115,7 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
         <Dialog.Content>
           <Text style={{ color: theme.onSurface, lineHeight: 20 }}>
             {
-              'All the real heavy lifting was done by the LNReader team — Antigravity just helped a code-hating kitty add a few extra features:\n\n• Library: Multi-select Download All & Batch EPUB Export\n• Settings → Advanced: EPUB Directory, Auto-Export EPUB, and External Reader picker (Librera, KOReader, Moon+ Reader, ReadEra, PocketBook, or Choose Any)\n• Browse: Browse All Installed unified grid\n• More: Task Queue live elapsed timer\n• Cloudflare detection & Open-SLUM mirror plugins\n• Repos: t3hkitty/kittsreader & t3hkitty/lnr-exts'
+              'All the real heavy lifting was done by the LNReader team — a code-hating kitty bravely donated tokens to the cause while Antigravity bolted on a few extra features:\n\n• Library: Multi-select Download All & Batch EPUB Export\n• Settings → Advanced: EPUB Directory, Auto-Export EPUB, and External Reader picker (Librera, KOReader, Moon+ Reader, ReadEra, PocketBook, or Choose Any)\n• Browse: Browse All Installed unified grid\n• More: Task Queue live elapsed timer\n• Cloudflare detection & Open-SLUM mirror plugins\n• Repos: t3hkitty/kittsreader & t3hkitty/lnr-exts'
             }
           </Text>
         </Dialog.Content>
