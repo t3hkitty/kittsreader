@@ -21,6 +21,11 @@ import {
   type MultiExtensionBrowseResult,
   type MultiExtensionNovelItem,
 } from '@services/multiExtensionBrowse';
+import {
+  compileBrowseMatcher,
+  flattenNovelSearchHaystack,
+  matchesBrowseTerm,
+} from '@services/browseQueryParser';
 import { useMMKVObject } from 'react-native-mmkv';
 import { INSTALLED_PLUGINS_KEY } from '@plugins/pluginManager';
 import type { PluginItem } from '@plugins/types';
@@ -74,6 +79,9 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
   type BrowseAllCardItem = MultiExtensionBrowseResult['items'][number] & {
     cover?: string;
     summary?: string;
+    description?: string;
+    categories?: string[];
+    keywords?: string[];
   };
   const {
     preferredGenresTags,
@@ -85,13 +93,69 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
   const [browseAllLoading, setBrowseAllLoading] = useState(false);
   const [browseAllItems, setBrowseAllItems] = useState<BrowseAllCardItem[]>([]);
   const [keywordFilter, setKeywordFilter] = useState('');
+  const [quickIncludeInput, setQuickIncludeInput] = useState('');
+  const [quickExcludeInput, setQuickExcludeInput] = useState('');
+  const [quickIncludeChips, setQuickIncludeChips] = useState<string[]>([]);
+  const [quickExcludeChips, setQuickExcludeChips] = useState<string[]>([]);
   const [applyPrefsFilter, setApplyPrefsFilter] = useState(true);
+
+  const toStringArray = (value: unknown): string[] => {
+    if (Array.isArray(value)) {
+      return value
+        .filter((v): v is string => typeof v === 'string')
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+    if (typeof value === 'string') {
+      return value
+        .split(',')
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+    return [];
+  };
+
+  const addQuickChip = useCallback(
+    (
+      rawValue: string,
+      setter: React.Dispatch<React.SetStateAction<string[]>>,
+      inputSetter: React.Dispatch<React.SetStateAction<string>>,
+    ) => {
+      const cleaned = rawValue.trim();
+      if (!cleaned) return;
+      setter(prev =>
+        prev.some(c => c.toLowerCase() === cleaned.toLowerCase())
+          ? prev
+          : [...prev, cleaned],
+      );
+      inputSetter('');
+    },
+    [],
+  );
+
+  const removeQuickChip = useCallback(
+    (chip: string, setter: React.Dispatch<React.SetStateAction<string[]>>) => {
+      setter(prev => prev.filter(c => c !== chip));
+    },
+    [],
+  );
 
   const openBrowseAll = useCallback(async () => {
     setBrowseAllVisible(true);
     setBrowseAllLoading(true);
     try {
-      const coverMap = new Map<string, { cover?: string; summary?: string }>();
+      const metaMap = new Map<
+        string,
+        {
+          cover?: string;
+          summary?: string;
+          description?: string;
+          genres?: string[];
+          tags?: string[];
+          categories?: string[];
+          keywords?: string[];
+        }
+      >();
       const res = await browseAllInstalled(
         filteredInstalledPlugins.map((p: PluginItem) => ({
           id: p.id,
@@ -105,10 +169,27 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
               filters: {},
             });
             return novels.map(n => {
+              const raw = n as {
+                summary?: string;
+                description?: string;
+                genres?: string | string[];
+                tags?: string | string[];
+                categories?: string | string[];
+                keywords?: string | string[];
+              };
               const id = `${p.id}:${n.path}`;
-              coverMap.set(id, {
+              const genres = toStringArray(raw.genres);
+              const tags = toStringArray(raw.tags);
+              const categories = toStringArray(raw.categories);
+              const keywords = toStringArray(raw.keywords);
+              metaMap.set(id, {
                 cover: n.cover,
-                summary: (n as { summary?: string }).summary,
+                summary: raw.summary,
+                description: raw.description,
+                genres,
+                tags,
+                categories,
+                keywords,
               });
               return {
                 id,
@@ -116,6 +197,12 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                 path: n.path,
                 pluginId: p.id,
                 sourceName: p.name,
+                summary: raw.summary,
+                description: raw.description,
+                genres,
+                tags,
+                categories,
+                keywords,
               };
             });
           },
@@ -125,7 +212,7 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
       setBrowseAllItems(
         res.items.map(item => ({
           ...item,
-          ...(coverMap.get(item.id) ?? {}),
+          ...(metaMap.get(item.id) ?? {}),
         })),
       );
     } finally {
@@ -133,36 +220,44 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
     }
   }, [filteredInstalledPlugins]);
 
-  const filteredBrowseAllItems = useMemo(() => {
-    const kw = keywordFilter.trim().toLowerCase();
-    const rejected = rejectedGenresTags.map(t => t.toLowerCase());
-    const preferred = preferredGenresTags.map(t => t.toLowerCase());
-
-    const list = browseAllItems.filter(item => {
-      const haystack =
-        `${item.name} ${item.sourceBadge} ${item.summary ?? ''} ${(item.genres ?? []).join(' ')} ${(item.tags ?? []).join(' ')}`.toLowerCase();
-      if (kw && !haystack.includes(kw)) return false;
-      if (applyPrefsFilter && rejected.some(r => haystack.includes(r))) {
-        return false;
-      }
-      return true;
+  const { filteredBrowseAllItems, browseQueryHadFallback } = useMemo(() => {
+    const excludeChips = applyPrefsFilter
+      ? [...quickExcludeChips, ...rejectedGenresTags]
+      : quickExcludeChips;
+    const matcher = compileBrowseMatcher({
+      query: keywordFilter,
+      includeChips: quickIncludeChips,
+      excludeChips,
     });
+    const preferred = preferredGenresTags
+      .map(t => t.trim().toLowerCase())
+      .filter(Boolean);
+
+    const withHaystack = browseAllItems
+      .map(item => ({ item, haystack: flattenNovelSearchHaystack(item) }))
+      .filter(({ haystack }) => matcher.matches(haystack));
 
     if (applyPrefsFilter && preferred.length > 0) {
-      list.sort((a, b) => {
-        const aHay =
-          `${a.name} ${a.summary ?? ''} ${(a.genres ?? []).join(' ')} ${(a.tags ?? []).join(' ')}`.toLowerCase();
-        const bHay =
-          `${b.name} ${b.summary ?? ''} ${(b.genres ?? []).join(' ')} ${(b.tags ?? []).join(' ')}`.toLowerCase();
-        const aScore = preferred.filter(p => aHay.includes(p)).length;
-        const bScore = preferred.filter(p => bHay.includes(p)).length;
+      withHaystack.sort((a, b) => {
+        const aScore = preferred.filter(p =>
+          matchesBrowseTerm(a.haystack, p),
+        ).length;
+        const bScore = preferred.filter(p =>
+          matchesBrowseTerm(b.haystack, p),
+        ).length;
         return bScore - aScore;
       });
     }
-    return list;
+
+    return {
+      filteredBrowseAllItems: withHaystack.map(entry => entry.item),
+      browseQueryHadFallback: matcher.hadSyntaxFallback,
+    };
   }, [
     browseAllItems,
     keywordFilter,
+    quickIncludeChips,
+    quickExcludeChips,
     applyPrefsFilter,
     rejectedGenresTags,
     preferredGenresTags,
@@ -353,8 +448,10 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                   const next = addRecentFilterKeyword(keywordFilter);
                   updateKittSettings({ recentFilterKeywords: next });
                 }}
-                placeholder="Filter by keyword, genre, or tag..."
+                placeholder='(BL OR yaoi OR "shounen ai") AND system -harem'
                 placeholderTextColor={theme.onSurfaceVariant}
+                autoCapitalize="none"
+                autoCorrect={false}
                 style={{
                   flex: 1,
                   color: theme.onSurface,
@@ -362,7 +459,7 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                   borderRadius: 8,
                   paddingHorizontal: 12,
                   paddingVertical: 8,
-                  fontSize: 14,
+                  fontSize: 13,
                 }}
               />
               <Pressable
@@ -389,6 +486,175 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
                 </Text>
               </Pressable>
             </View>
+            {browseQueryHadFallback && keywordFilter.trim() ? (
+              <Text
+                style={{
+                  color: theme.onSurfaceVariant,
+                  fontSize: 11,
+                }}
+              >
+                Malformed boolean syntax recovered safely — check parentheses or
+                operators.
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: theme.surfaceVariant,
+                  borderRadius: 8,
+                  paddingHorizontal: 8,
+                }}
+              >
+                <TextInput
+                  value={quickIncludeInput}
+                  onChangeText={setQuickIncludeInput}
+                  onSubmitEditing={() =>
+                    addQuickChip(
+                      quickIncludeInput,
+                      setQuickIncludeChips,
+                      setQuickIncludeInput,
+                    )
+                  }
+                  placeholder="+ Include chip..."
+                  placeholderTextColor={theme.onSurfaceVariant}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={{
+                    flex: 1,
+                    color: theme.onSurface,
+                    paddingVertical: 6,
+                    fontSize: 12,
+                  }}
+                />
+                <Pressable
+                  onPress={() =>
+                    addQuickChip(
+                      quickIncludeInput,
+                      setQuickIncludeChips,
+                      setQuickIncludeInput,
+                    )
+                  }
+                  hitSlop={6}
+                >
+                  <Text
+                    style={{
+                      color: theme.primary,
+                      fontWeight: '700',
+                      fontSize: 16,
+                      paddingHorizontal: 4,
+                    }}
+                  >
+                    +
+                  </Text>
+                </Pressable>
+              </View>
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: theme.surfaceVariant,
+                  borderRadius: 8,
+                  paddingHorizontal: 8,
+                }}
+              >
+                <TextInput
+                  value={quickExcludeInput}
+                  onChangeText={setQuickExcludeInput}
+                  onSubmitEditing={() =>
+                    addQuickChip(
+                      quickExcludeInput,
+                      setQuickExcludeChips,
+                      setQuickExcludeInput,
+                    )
+                  }
+                  placeholder="- Exclude chip..."
+                  placeholderTextColor={theme.onSurfaceVariant}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  style={{
+                    flex: 1,
+                    color: theme.onSurface,
+                    paddingVertical: 6,
+                    fontSize: 12,
+                  }}
+                />
+                <Pressable
+                  onPress={() =>
+                    addQuickChip(
+                      quickExcludeInput,
+                      setQuickExcludeChips,
+                      setQuickExcludeInput,
+                    )
+                  }
+                  hitSlop={6}
+                >
+                  <Text
+                    style={{
+                      color: theme.error,
+                      fontWeight: '700',
+                      fontSize: 16,
+                      paddingHorizontal: 4,
+                    }}
+                  >
+                    −
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+            {quickIncludeChips.length > 0 || quickExcludeChips.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 6 }}
+              >
+                {quickIncludeChips.map(chip => (
+                  <Pressable
+                    key={`inc:${chip}`}
+                    onPress={() => removeQuickChip(chip, setQuickIncludeChips)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      backgroundColor: theme.primaryContainer,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: theme.onPrimaryContainer,
+                        fontSize: 12,
+                      }}
+                    >
+                      + {chip} ×
+                    </Text>
+                  </Pressable>
+                ))}
+                {quickExcludeChips.map(chip => (
+                  <Pressable
+                    key={`exc:${chip}`}
+                    onPress={() => removeQuickChip(chip, setQuickExcludeChips)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      backgroundColor: theme.errorContainer,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: theme.onErrorContainer,
+                        fontSize: 12,
+                      }}
+                    >
+                      − {chip} ×
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
             {recentFilterKeywords.length > 0 ? (
               <ScrollView
                 horizontal
