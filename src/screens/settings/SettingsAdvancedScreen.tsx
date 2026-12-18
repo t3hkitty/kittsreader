@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { TextInput, RadioButton } from 'react-native-paper';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import NativeFile from '@modules/native-file';
 import {
   EXTERNAL_READER_OPTIONS,
   useKittSettings,
@@ -110,14 +110,9 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
 
   const handlePickEpubDirectory = async () => {
     try {
-      const saf = (FileSystem as any).StorageAccessFramework;
-      if (!saf?.requestDirectoryPermissionsAsync) {
-        showToast('Folder picker is not available on this device');
-        return;
-      }
-      const perm = await saf.requestDirectoryPermissionsAsync();
-      if (perm.granted && perm.directoryUri) {
-        updateKittSettings({ epubDirectoryUri: perm.directoryUri });
+      const result = await NativeFile.pickDirectory();
+      if (result?.uri) {
+        updateKittSettings({ epubDirectoryUri: result.uri });
         showToast('EPUB directory updated');
       }
     } catch (error) {
