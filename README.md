@@ -2,7 +2,7 @@
 
 Personal fork of [`LNReader/lnreader`](https://github.com/LNReader/lnreader) (`upstream`: `https://github.com/LNReader/lnreader.git`) focused on stability and power-user library workflows.
 
-> **Credits:** All of the real, hard base work was done by the **LNReader** team ([`LNReader/lnreader`](https://github.com/LNReader/lnreader) and [`lnreader/lnreader-plugins`](https://github.com/lnreader/lnreader-plugins) contributors) and [`izoreal/OpenlibExtended`](https://github.com/izoreal/OpenlibExtended) (AGPL-3.0). A code-hating kitty bravely donated tokens to the cause while **Antigravity (AGY)** bolted on a handful of extra features.
+> **Credits:** All of the real, hard base work was done by the **LNReader** team ([`LNReader/lnreader`](https://github.com/LNReader/lnreader) and [`lnreader/lnreader-plugins`](https://github.com/lnreader/lnreader-plugins) contributors) and [`izoreal/OpenlibExtended`](https://github.com/izoreal/OpenlibExtended) (AGPL-3.0). A code-hating kitty bravely donated tokens to the cause (and survived the Great Gradle Battle on minimum RAM before escaping to GitHub Actions) while **Antigravity (AGY)** bolted on a handful of extra features.
 
 ## Features Added Over Upstream
 
