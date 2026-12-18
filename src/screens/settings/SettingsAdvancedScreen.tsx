@@ -1,7 +1,12 @@
 import { useState } from 'react';
 
-import { TextInput } from 'react-native-paper';
+import { TextInput, RadioButton } from 'react-native-paper';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import {
+  EXTERNAL_READER_OPTIONS,
+  useKittSettings,
+} from '@hooks/persisted/useKittSettings';
 
 import {
   deleteCachedNovels,
@@ -91,6 +96,35 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
     setFalse: hideDohProviderDialog,
   } = useBoolean();
 
+  const {
+    epubDirectoryUri,
+    autoExportEpubOnDownload,
+    externalReaderId,
+    updateKittSettings,
+  } = useKittSettings();
+  const [readerDialogVisible, setReaderDialogVisible] = useState(false);
+
+  const selectedReaderLabel =
+    EXTERNAL_READER_OPTIONS.find(o => o.id === externalReaderId)?.label ??
+    EXTERNAL_READER_OPTIONS[0].label;
+
+  const handlePickEpubDirectory = async () => {
+    try {
+      const saf = (FileSystem as any).StorageAccessFramework;
+      if (!saf?.requestDirectoryPermissionsAsync) {
+        showToast('Folder picker is not available on this device');
+        return;
+      }
+      const perm = await saf.requestDirectoryPermissionsAsync();
+      if (perm.granted && perm.directoryUri) {
+        updateKittSettings({ epubDirectoryUri: perm.directoryUri });
+        showToast('EPUB directory updated');
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const dohProviderLabel =
     DOH_PROVIDERS.find(provider => provider.id === dohProvider)?.label ??
     DOH_PROVIDERS[0].label;
@@ -104,6 +138,38 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
         theme={theme}
       />
       <ScrollView>
+        <List.Section>
+          <List.SubHeader theme={theme}>
+            KittsReader (EPUB & External Reader)
+          </List.SubHeader>
+          <List.Item
+            title="EPUB Directory"
+            description={
+              epubDirectoryUri
+                ? decodeURIComponent(epubDirectoryUri)
+                : 'Tap to select folder for EPUB shelf & auto-export'
+            }
+            onPress={handlePickEpubDirectory}
+            theme={theme}
+          />
+          <SwitchItem
+            label="Auto-Export EPUB on Download Complete"
+            description="Automatically save finished novel downloads as .epub into your EPUB Directory"
+            value={autoExportEpubOnDownload}
+            onPress={() =>
+              updateKittSettings({
+                autoExportEpubOnDownload: !autoExportEpubOnDownload,
+              })
+            }
+            theme={theme}
+          />
+          <List.Item
+            title="External EPUB Reader"
+            description={selectedReaderLabel}
+            onPress={() => setReaderDialogVisible(true)}
+            theme={theme}
+          />
+        </List.Section>
         <List.Section>
           <List.SubHeader theme={theme}>
             {getString('advancedSettingsScreen.diagnostics')}
@@ -250,6 +316,32 @@ const AdvancedSettings = ({ navigation }: AdvancedSettingsScreenProps) => {
             title={getString('common.save')}
           />
         </Dialog.Actions>
+      </Dialog.Root>
+      <Dialog.Root
+        visible={readerDialogVisible}
+        onDismiss={() => setReaderDialogVisible(false)}
+      >
+        <Dialog.Title>External EPUB Reader</Dialog.Title>
+        <Dialog.Content>
+          <RadioButton.Group
+            value={externalReaderId}
+            onValueChange={val => {
+              updateKittSettings({
+                externalReaderId: val as typeof externalReaderId,
+              });
+              setReaderDialogVisible(false);
+            }}
+          >
+            {EXTERNAL_READER_OPTIONS.map(option => (
+              <RadioButton.Item
+                key={option.id}
+                label={option.label}
+                value={option.id}
+                labelStyle={{ color: theme.onSurface }}
+              />
+            ))}
+          </RadioButton.Group>
+        </Dialog.Content>
       </Dialog.Root>
     </SafeAreaView>
   );

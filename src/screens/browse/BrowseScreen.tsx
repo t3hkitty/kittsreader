@@ -1,6 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { TabView, type TabBarProps } from 'react-native-tab-view';
+import {
+  browseAllInstalled,
+  type MultiExtensionBrowseResult,
+  type MultiExtensionNovelItem,
+} from '@services/multiExtensionBrowse';
+import { useMMKVObject } from 'react-native-mmkv';
+import { INSTALLED_PLUGINS_KEY } from '@plugins/pluginManager';
+import type { PluginItem } from '@plugins/types';
 
 import { useSearch } from '@hooks';
 import { useAppSettings, useTheme } from '@hooks/persisted';
@@ -44,16 +60,64 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
     [navigation, openGlobalSearch],
   );
 
+  const [installedPlugins = []] = useMMKVObject<PluginItem[]>(
+    INSTALLED_PLUGINS_KEY,
+  );
+  const filteredInstalledPlugins = installedPlugins;
+  const [browseAllVisible, setBrowseAllVisible] = useState(false);
+  const [browseAllLoading, setBrowseAllLoading] = useState(false);
+  const [browseAllItems, setBrowseAllItems] = useState<
+    MultiExtensionBrowseResult['items']
+  >([]);
+
+  const openBrowseAll = useCallback(async () => {
+    setBrowseAllVisible(true);
+    setBrowseAllLoading(true);
+    try {
+      const res = await browseAllInstalled(
+        filteredInstalledPlugins.map((p: PluginItem) => ({
+          id: p.id,
+          name: p.name,
+          fetchNovels: async (): Promise<MultiExtensionNovelItem[]> => {
+            const { getPlugin } = await import('@plugins/pluginManager');
+            const instance = getPlugin(p.id);
+            if (!instance) return [];
+            const novels = await instance.popularNovels(1, {
+              showLatestNovels: false,
+              filters: {},
+            });
+            return novels.map(n => ({
+              id: `${p.id}:${n.path}`,
+              name: n.name,
+              path: n.path,
+              pluginId: p.id,
+              sourceName: p.name,
+            }));
+          },
+        })),
+        {},
+      );
+      setBrowseAllItems(res.items);
+    } finally {
+      setBrowseAllLoading(false);
+    }
+  }, [filteredInstalledPlugins]);
+
   const searchbarActions = useMemo(
     () =>
       [
+        {
+          accessibilityLabel: 'Browse All Installed',
+          iconName: 'view-grid-outline',
+          onPress: openBrowseAll,
+        },
         {
           accessibilityLabel: getString('browseScreen.globalSearch'),
           iconName: 'book-search',
           onPress: openGlobalSearch,
         },
       ] as const,
-    [openGlobalSearch],
+    [openBrowseAll, openGlobalSearch],
   );
 
   const menuButtons = useMemo(
@@ -175,6 +239,93 @@ const BrowseScreen = ({ navigation }: BrowseScreenProps) => {
         lazyPreloadDistance={preloadPlugins ? 1 : 0}
         swipeEnabled={false}
       />
+      <Modal
+        visible={browseAllVisible}
+        animationType="slide"
+        onRequestClose={() => setBrowseAllVisible(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.outline,
+            }}
+          >
+            <Text
+              style={{
+                color: theme.onSurface,
+                fontSize: 18,
+                fontWeight: '600',
+              }}
+            >
+              Browse All Installed ({browseAllItems.length})
+            </Text>
+            <Pressable onPress={() => setBrowseAllVisible(false)}>
+              <Text style={{ color: theme.primary, fontSize: 15 }}>Close</Text>
+            </Pressable>
+          </View>
+          {browseAllLoading ? (
+            <ActivityIndicator
+              size="large"
+              color={theme.primary}
+              style={{ marginTop: 32 }}
+            />
+          ) : (
+            <FlatList
+              data={browseAllItems}
+              keyExtractor={(item, idx) =>
+                `${item.pluginId}:${item.path}:${idx}`
+              }
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => {
+                    setBrowseAllVisible(false);
+                    navigation.navigate('ReaderStack', {
+                      screen: 'Novel',
+                      params: {
+                        pluginId: item.pluginId,
+                        path: item.path,
+                        name: item.name,
+                      },
+                    });
+                  }}
+                  style={{
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    borderBottomWidth: 1,
+                    borderBottomColor: theme.surfaceVariant,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: theme.onSurface,
+                      fontSize: 15,
+                      fontWeight: '500',
+                    }}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text
+                    style={{
+                      color: theme.onSurfaceVariant,
+                      fontSize: 12,
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sourceBadge}
+                  </Text>
+                </Pressable>
+              )}
+            />
+          )}
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 };

@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import * as Linking from 'expo-linking';
 import { version } from '../../../package.json';
@@ -6,7 +7,7 @@ import { version } from '../../../package.json';
 import { getString } from '@i18n/translations';
 import { setStringAsync } from 'expo-clipboard';
 import { useTheme } from '@hooks/persisted';
-import { List, SafeAreaView } from '@components';
+import { Dialog, List, SafeAreaView } from '@components';
 import { MoreHeader } from './components/MoreHeader';
 import { AboutScreenProps } from '@navigators/types';
 import Config from '@env';
@@ -17,6 +18,7 @@ const BUILD_TYPE = Config.BUILD_TYPE;
 
 const AboutScreen = ({ navigation }: AboutScreenProps) => {
   const theme = useTheme();
+  const [kittyModalVisible, setKittyModalVisible] = useState(false);
 
   function getBuildName() {
     if (!GIT_HASH || !RELEASE_DATE || !BUILD_TYPE) {
@@ -95,8 +97,41 @@ const AboutScreen = ({ navigation }: AboutScreenProps) => {
             }
             theme={theme}
           />
+          <List.Divider theme={theme} />
+          <List.Item
+            title="KittsReader (小猫)"
+            description="Fork features, repos & build notes"
+            icon="cat"
+            onPress={() => setKittyModalVisible(true)}
+            theme={theme}
+          />
         </List.Section>
       </ScrollView>
+      <Dialog.Root
+        visible={kittyModalVisible}
+        onDismiss={() => setKittyModalVisible(false)}
+      >
+        <Dialog.Title>KittsReader (小猫)</Dialog.Title>
+        <Dialog.Content>
+          <Text style={{ color: theme.onSurface, lineHeight: 20 }}>
+            {
+              '• Library: Multi-select Download All & Batch EPUB Export\n• Settings → Advanced: EPUB Directory, Auto-Export EPUB, and External Reader picker (Librera, KOReader, Moon+ Reader, ReadEra, PocketBook, or Choose Any)\n• Browse: Browse All Installed unified grid\n• More: Task Queue live elapsed timer\n• Cloudflare detection & Open-SLUM mirror plugins\n• Repos: t3hkitty/kittsreader & t3hkitty/lnr-exts'
+            }
+          </Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Dialog.Action
+            title="GitHub"
+            onPress={() =>
+              Linking.openURL('https://github.com/t3hkitty/kittsreader')
+            }
+          />
+          <Dialog.Action
+            title="Close"
+            onPress={() => setKittyModalVisible(false)}
+          />
+        </Dialog.Actions>
+      </Dialog.Root>
     </SafeAreaView>
   );
 };

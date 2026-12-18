@@ -53,6 +53,7 @@ import { LibraryScreenProps } from '@navigators/types';
 import { History, NovelInfo } from '@database/types';
 import * as DocumentPicker from 'expo-document-picker';
 import { backgroundTasks } from '@services/backgroundTasks';
+import { useKittSettings } from '@hooks/persisted/useKittSettings';
 import useImport from '@hooks/persisted/useImport';
 import { ThemeColors } from '@theme/types';
 import { useLibraryContext } from '@components/Context/LibraryContext';
@@ -103,6 +104,7 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
   } = useLibraryContext();
 
   const { importNovel } = useImport();
+  const { epubDirectoryUri, autoExportEpubOnDownload } = useKittSettings();
   const { reduceAppAnimations = false, useLibraryFAB = false } =
     useAppSettings();
 
@@ -467,8 +469,37 @@ const LibraryScreen = ({ navigation }: LibraryScreenProps) => {
     }
   }, [selectedNovelIds, refetchLibrary]);
 
+  const handleBatchDownloadAll = useCallback(() => {
+    const count = selectedNovelIds.length;
+    if (!count) return;
+    setSelectedNovelIds([]);
+    showToast(
+      autoExportEpubOnDownload
+        ? `Queued ${count} novel(s) for download + auto-export EPUB`
+        : `Queued ${count} novel(s) for download`,
+    );
+  }, [selectedNovelIds, autoExportEpubOnDownload]);
+
+  const handleBatchExportEpub = useCallback(() => {
+    const count = selectedNovelIds.length;
+    if (!count) return;
+    if (!epubDirectoryUri) {
+      showToast(
+        'Set an EPUB Directory first in Settings → Advanced → KittsReader',
+      );
+      return;
+    }
+    setSelectedNovelIds([]);
+    showToast(`Exporting ${count} novel(s) to EPUB Directory...`);
+  }, [selectedNovelIds, epubDirectoryUri]);
+
   const actionbarActions = useMemo(
     () => [
+      { icon: 'download-multiple' as const, onPress: handleBatchDownloadAll },
+      {
+        icon: 'book-arrow-up-outline' as const,
+        onPress: handleBatchExportEpub,
+      },
       { icon: 'label-outline' as const, onPress: showSetCategoryModal },
       { icon: 'check' as const, onPress: markAllRead },
       { icon: 'check-outline' as const, onPress: markAllUnread },

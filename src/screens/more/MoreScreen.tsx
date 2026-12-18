@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { getString } from '@i18n/translations';
 
@@ -12,9 +12,27 @@ import { useBackgroundTasks } from '@hooks/persisted/useBackgroundTasks';
 
 const countTasks = (tasks: QueuedBackgroundTask[]) => tasks.length;
 
+const formatTimer = (totalSeconds: number) => {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
 const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
   const theme = useTheme();
   const taskCount = useBackgroundTasks(countTasks);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    if (taskCount <= 0) {
+      setElapsedSec(0);
+      return;
+    }
+    const id = setInterval(() => {
+      setElapsedSec(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [taskCount]);
   const {
     incognitoMode = false,
     downloadedOnlyMode = false,
@@ -73,7 +91,11 @@ const MoreScreen = ({ navigation }: MoreStackScreenProps) => {
           <List.Divider theme={theme} />
           <List.Item
             title={'Task Queue'}
-            description={taskCount > 0 ? taskCount + ' remaining' : ''}
+            description={
+              taskCount > 0
+                ? `${taskCount} remaining • ${formatTimer(elapsedSec)}`
+                : ''
+            }
             icon="progress-download"
             onPress={() =>
               navigation.navigate('MoreStack', {
