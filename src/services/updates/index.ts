@@ -3,6 +3,7 @@ import {
   getLibraryWithCategory,
 } from '../../database/queries/LibraryQueries';
 
+import { recordPluginFailure } from '@hooks/persisted/useKittSettings';
 import { showToast } from '../../utils/showToast';
 import { updateNovel, type UpdateNovelOptions } from './LibraryUpdateQueries';
 import type { DBNovelInfo } from '@database/types';
@@ -167,11 +168,9 @@ const updateLibrary = async (
             await updateNovel(novel.pluginId, novel.path, novel.id, options);
             await sleep(1000);
           } catch (error: unknown) {
-            showToast(
-              novel.name +
-                ': ' +
-                (error instanceof Error ? error.message : String(error)),
-            );
+            const msg = error instanceof Error ? error.message : String(error);
+            recordPluginFailure(novel.pluginId, msg);
+            showToast(novel.name + ': ' + msg);
           } finally {
             completedNovels += 1;
             activeNovels.delete(novel.pluginId);

@@ -19,6 +19,7 @@ import {
   useInstalledPlugins,
   usePluginActions,
 } from '@hooks/persisted';
+import { useKittSettings } from '@hooks/persisted/useKittSettings';
 import { BrowseScreenProps } from '@navigators/types';
 import { PluginItem } from '@plugins/types';
 import { getString } from '@i18n/translations';
@@ -40,6 +41,7 @@ interface PluginsTabProps {
 
 interface PluginRowProps {
   disabled: boolean;
+  hasRecentFailure: boolean;
   onInstall: (plugin: PluginItem) => void;
   onOpenDetails: (plugin: PluginItem) => void;
   onOpenWebsite: (plugin: PluginItem) => void;
@@ -52,6 +54,7 @@ interface PluginRowProps {
 const PluginRow = memo(
   ({
     disabled,
+    hasRecentFailure,
     onInstall,
     onOpenDetails,
     onOpenWebsite,
@@ -93,7 +96,7 @@ const PluginRow = memo(
               numberOfLines={1}
               style={[styles.name, { color: theme.onSurface }]}
             >
-              {plugin.name}
+              {hasRecentFailure ? `❌ ${plugin.name}` : plugin.name}
             </Text>
             <Text
               numberOfLines={1}
@@ -157,6 +160,7 @@ const PluginsTabContent = memo(
     const availablePlugins = useFilteredAvailablePlugins();
     const { installPlugin, refreshPlugins, updatePlugin } = usePluginActions();
     const failedRepositoryCount = useFailedRepositoryCount();
+    const { recentlyFailedPlugins } = useKittSettings();
     const [refreshing, setRefreshing] = useState(false);
     const [pendingPluginIds, setPendingPluginIds] = useState<Set<string>>(
       () => new Set(),
@@ -293,6 +297,7 @@ const PluginsTabContent = memo(
         return (
           <PluginRow
             disabled={pendingPluginIds.has(item.plugin.id)}
+            hasRecentFailure={Boolean(recentlyFailedPlugins[item.plugin.id])}
             onInstall={install}
             onOpenDetails={openDetails}
             onOpenWebsite={openWebsite}

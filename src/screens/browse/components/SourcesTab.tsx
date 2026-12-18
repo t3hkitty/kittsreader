@@ -13,6 +13,7 @@ import {
   usePinnedPlugins,
   usePluginActions,
 } from '@hooks/persisted';
+import { useKittSettings } from '@hooks/persisted/useKittSettings';
 import { BrowseScreenProps } from '@navigators/types';
 import { PluginItem } from '@plugins/types';
 import { getString } from '@i18n/translations';
@@ -30,6 +31,7 @@ interface SourcesTabProps {
 }
 
 interface SourceRowProps {
+  hasRecentFailure: boolean;
   isPinned: boolean;
   onLatestPress: (plugin: PluginItem) => void;
   onPinPress: (plugin: PluginItem) => void;
@@ -40,6 +42,7 @@ interface SourceRowProps {
 
 const SourceRow = memo(
   ({
+    hasRecentFailure,
     isPinned,
     onLatestPress,
     onPinPress,
@@ -68,7 +71,7 @@ const SourceRow = memo(
             numberOfLines={1}
             style={[styles.name, { color: theme.onSurface }]}
           >
-            {plugin.name}
+            {hasRecentFailure ? `❌ ${plugin.name}` : plugin.name}
           </Text>
           <Text
             numberOfLines={1}
@@ -113,6 +116,7 @@ export const SourcesTab = memo(
     const pinnedPlugins = usePinnedPlugins();
     const { setLastUsedPluginId, togglePinPlugin } = usePluginActions();
     const { showMyAnimeList, showAniList } = useBrowseSettings();
+    const { recentlyFailedPlugins } = useKittSettings();
 
     const navigateToSource = useCallback(
       (plugin: PluginItem, showLatestNovels?: boolean) => {
@@ -217,6 +221,7 @@ export const SourcesTab = memo(
 
         return (
           <SourceRow
+            hasRecentFailure={Boolean(recentlyFailedPlugins[item.plugin.id])}
             plugin={item.plugin}
             isPinned={item.isPinned}
             onPress={openSource}
@@ -226,7 +231,15 @@ export const SourcesTab = memo(
           />
         );
       },
-      [navigation, onOpenPlugins, openLatest, openSource, theme, togglePin],
+      [
+        navigation,
+        onOpenPlugins,
+        openLatest,
+        openSource,
+        recentlyFailedPlugins,
+        theme,
+        togglePin,
+      ],
     );
 
     return (

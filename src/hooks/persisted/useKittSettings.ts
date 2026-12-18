@@ -55,6 +55,12 @@ export type SecondarySortOption =
   | 'unread'
   | 'dateAdded';
 
+export interface RecentlyFailedPluginEntry {
+  failedAt: number;
+  reason?: string;
+  count: number;
+}
+
 export interface KittSettings {
   epubDirectoryUri: string;
   autoExportEpubOnDownload: boolean;
@@ -65,6 +71,7 @@ export interface KittSettings {
   libraryCardViewEnabled: boolean;
   secondarySort: SecondarySortOption;
   epubCompletedNovelIds: number[];
+  recentlyFailedPlugins: Record<string, RecentlyFailedPluginEntry>;
 }
 
 const KITT_SETTINGS_KEY = 'KITT_READER_SETTINGS';
@@ -79,6 +86,7 @@ const DEFAULT_KITT_SETTINGS: KittSettings = {
   libraryCardViewEnabled: false,
   secondarySort: 'none',
   epubCompletedNovelIds: [],
+  recentlyFailedPlugins: {},
 };
 
 export function getKittSettings(): KittSettings {
@@ -116,6 +124,44 @@ export function markNovelsEpubCompleted(novelIds: number[]): number[] {
 
 export function isNovelEpubCompleted(novelId: number): boolean {
   return getKittSettings().epubCompletedNovelIds.includes(novelId);
+}
+
+export function recordPluginFailure(pluginId: string, reason?: string): void {
+  if (!pluginId) return;
+  const current = getKittSettings();
+  const prev = current.recentlyFailedPlugins[pluginId];
+  const next: Record<string, RecentlyFailedPluginEntry> = {
+    ...current.recentlyFailedPlugins,
+    [pluginId]: {
+      failedAt: Date.now(),
+      reason: reason?.slice(0, 140) || prev?.reason,
+      count: (prev?.count ?? 0) + 1,
+    },
+  };
+  setMMKVObject(KITT_SETTINGS_KEY, {
+    ...current,
+    recentlyFailedPlugins: next,
+  });
+}
+
+export function clearPluginFailure(pluginId: string): void {
+  if (!pluginId) return;
+  const current = getKittSettings();
+  if (!current.recentlyFailedPlugins[pluginId]) return;
+  const next = { ...current.recentlyFailedPlugins };
+  delete next[pluginId];
+  setMMKVObject(KITT_SETTINGS_KEY, {
+    ...current,
+    recentlyFailedPlugins: next,
+  });
+}
+
+export function clearAllPluginFailures(): void {
+  const current = getKittSettings();
+  setMMKVObject(KITT_SETTINGS_KEY, {
+    ...current,
+    recentlyFailedPlugins: {},
+  });
 }
 
 export function useKittSettings() {

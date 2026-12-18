@@ -1,3 +1,5 @@
+import { recordPluginFailure } from '@hooks/persisted/useKittSettings';
+
 export interface CloudflareChallengeEvent {
   pluginId: string;
   sourceName: string;
@@ -13,7 +15,7 @@ const CF_BODY_MARKERS = [
   'cf-challenge',
   'just a moment...',
   'attention required! | cloudflare',
-  '__cf_bm'
+  '__cf_bm',
 ];
 
 export function detectCloudflareChallenge(input: {
@@ -32,10 +34,10 @@ export function detectCloudflareChallenge(input: {
     ([k, v]) =>
       k.toLowerCase().includes('cf-ray') ||
       k.toLowerCase() === 'cf-mitigated' ||
-      v.toLowerCase().includes('__cf_bm')
+      v.toLowerCase().includes('__cf_bm'),
   );
   const lowerBody = (input.body ?? '').toLowerCase();
-  const matchedMarker = CF_BODY_MARKERS.find((m) => lowerBody.includes(m));
+  const matchedMarker = CF_BODY_MARKERS.find(m => lowerBody.includes(m));
 
   if (!isCfStatus && !hasCfHeader && !matchedMarker) {
     return null;
@@ -54,16 +56,19 @@ export function detectCloudflareChallenge(input: {
     detectedAt: input.nowIso ?? new Date().toISOString(),
     status,
     reason: reasons.join(' + '),
-    bannerText: `Cloudflare detected on ${sourceName} — Open WebView`
+    bannerText: `Cloudflare detected on ${sourceName} — Open WebView`,
   };
 }
 
 export class CloudflareChallengeRegistry {
   private readonly active = new Map<string, CloudflareChallengeEvent>();
-  private readonly listeners = new Set<(events: CloudflareChallengeEvent[]) => void>();
+  private readonly listeners = new Set<
+    (events: CloudflareChallengeEvent[]) => void
+  >();
 
   public emit(event: CloudflareChallengeEvent): void {
     this.active.set(event.pluginId, event);
+    recordPluginFailure(event.pluginId, event.reason);
     this.notify();
   }
 
@@ -77,7 +82,9 @@ export class CloudflareChallengeRegistry {
     return [...this.active.values()];
   }
 
-  public subscribe(listener: (events: CloudflareChallengeEvent[]) => void): () => void {
+  public subscribe(
+    listener: (events: CloudflareChallengeEvent[]) => void,
+  ): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -94,6 +101,8 @@ export class CloudflareChallengeRegistry {
 
 export const cloudflareChallengeRegistry = new CloudflareChallengeRegistry();
 
-export async function retryAfterWebViewClear<T>(retryFn: () => Promise<T>): Promise<T> {
+export async function retryAfterWebViewClear<T>(
+  retryFn: () => Promise<T>,
+): Promise<T> {
   return retryFn();
 }
